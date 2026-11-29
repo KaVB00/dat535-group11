@@ -10,7 +10,7 @@ on:
         required: true
         default: project
         type: choice
-        options: [project, bronze]
+        options: [project, bronze, silver, gold]
 
 concurrency:
   group: dat535-prod

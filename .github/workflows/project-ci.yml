@@ -6,6 +6,7 @@ on:
     paths: 
       - "Project/Bronze/**"
       - "Project/Silver/**"
+      - "Project/Gold/**"
       - "Project/tests/**"
       - "run_pipeline.py"
       - ".github/workflows/project-ci.yml"
@@ -14,6 +15,7 @@ on:
     paths: 
       - "Project/Bronze/**"
       - "Project/Silver/**"
+      - "Project/Gold/**"
       - "Project/tests/**"
       - "run_pipeline.py"
       - ".github/workflows/project-ci.yml"
