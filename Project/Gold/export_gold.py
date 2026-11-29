@@ -16,7 +16,21 @@ from Project.Gold.gold_pipeline import GoldPipeline
 
 TABLES = ["weather_demand", "hourly_profile", "station_flows", "od_routes",
           "trip_characteristics"]
-PREVIEW_ROWS = 10
+STATION_ROWS_PER_END = 10  # station_flows is long: show both ends of each city's list
+
+
+def preview(name, cols, rows):
+    """All rows for the small tables. For station_flows: the ten stations that lose most
+    bikes and the ten that gain most, per city (rows arrive sorted by city, then net outflow)."""
+    if name != "station_flows":
+        return rows
+    city = cols.index("city")
+    n = STATION_ROWS_PER_END
+    shown = []
+    for c in sorted({r[city] for r in rows}):
+        of_city = [r for r in rows if r[city] == c]
+        shown += of_city if len(of_city) <= 2 * n else of_city[:n] + of_city[-n:]
+    return shown
 
 
 def sort_keys(name):
@@ -38,9 +52,10 @@ def fmt(value):
 
 
 def to_markdown(name, cols, rows, total):
-    lines = [f"## {name} ({total} rows, first {len(rows)} shown)", "",
-             "| " + " | ".join(cols) + " |",
-             "|" + "|".join("---" for _ in cols) + "|"]
+    lines = [f"## {name} ({len(rows)} of {total} rows shown)", ""]
+    if name == "station_flows":
+        lines += ["Ten stations with the largest net outflow and ten with the largest net inflow, per city.", ""]
+    lines += ["| " + " | ".join(cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
     for r in rows:
         lines.append("| " + " | ".join(fmt(v) for v in r) + " |")
     return "\n".join(lines) + "\n"
@@ -58,7 +73,7 @@ def export(spark, gold_dir, out_dir):
             writer = csv.writer(f)
             writer.writerow(cols)
             writer.writerows(rows)
-        parts.append(to_markdown(name, cols, rows[:PREVIEW_ROWS], len(rows)))
+        parts.append(to_markdown(name, cols, preview(name, cols, rows), len(rows)))
     return "\n".join(parts)
 
 
