@@ -48,6 +48,24 @@ jobs:
           source ~/spark-env/bin/activate
           mkdir -p "$DAT535_OUTPUT_DIR" "$DAT535_RAW_DIR"
           python $GITHUB_WORKSPACE/run_pipeline.py project
+      - name: Export Gold tables
+        if: success()
+        env:
+          DAT535_OUTPUT_DIR: ${{ steps.output-dir.outputs.dir }}
+          DAT535_RAW_DIR: ${{ steps.output-dir.outputs.dir }}/project/raw
+        run: |
+          source ~/spark-env/bin/activate
+          cd "$GITHUB_WORKSPACE"
+          python -m Project.Gold.export_gold
+          cat "$DAT535_OUTPUT_DIR/project/gold_export/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Gold tables
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dev-gold-${{ github.run_number }}
+          path: ${{ steps.output-dir.outputs.dir }}/project/gold_export/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Upload Dev manifest
         if: always()
         uses: actions/upload-artifact@v7
