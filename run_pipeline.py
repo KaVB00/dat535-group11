@@ -61,7 +61,7 @@ def run_bronze():
     pipeline = BronzePipeline()
     return pipeline.run()
 
-def run_silver(): ##Need to update to include trips
+def run_silver():
     """Running Silver cleaning"""
 
     logger.info("=" * 60)
@@ -70,6 +70,18 @@ def run_silver(): ##Need to update to include trips
 
     from Project.Silver.silver_pipeline import SilverPipeline
     pipeline = SilverPipeline()
+    return pipeline.run()
+
+
+def run_gold():
+    """Building the Gold tables."""
+
+    logger.info("=" * 60)
+    logger.info("RUNNING GOLD LAYER")
+    logger.info("=" * 60)
+
+    from Project.Gold.gold_pipeline import GoldPipeline
+    pipeline = GoldPipeline()
     return pipeline.run()
 
 
@@ -137,6 +149,12 @@ def run_project():
         logger.error("Silver failed: %s", silver_result)
         return {"status": "failed"}
 
+    gold_result = run_gold()
+
+    if gold_result.get("status") != "success":
+        logger.error("Gold failed: %s", gold_result)
+        return {"status": "failed"}
+
     return {"status": "success"}
 
 
@@ -162,7 +180,7 @@ Labs:
     
     parser.add_argument(
         'pipeline',
-        choices=['lab2', 'lab3', 'all', 'bronze', 'silver', 'project'],
+        choices=['lab2', 'lab3', 'all', 'bronze', 'silver', 'gold', 'project'],
         help='Pipeline to run'
     )
     
@@ -175,6 +193,7 @@ Labs:
         'all': run_all,
         'bronze': run_bronze,
         'silver': run_silver,
+        'gold': run_gold,
         'project': run_project
     }
     
