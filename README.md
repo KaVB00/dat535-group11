@@ -1,3 +1,142 @@
+# DAT535 Project: Bike-sharing and Weather Analysis
+
+A reproducible PySpark pipeline that follows the medallion architecture (Bronze, Silver, Gold). It combines trip data from the city bike systems in **Oslo, Bergen, and Trondheim** with **hourly weather data** and produces five small analysis tables, CSV exports and figures.
+
+## What the pipeline does
+
+| Layer | What happens | Output |
+| --- | --- | ---|
+| **Bronze** | Downloads the raw files and keeps them unchanged, together with a JSONL manifest (source, hash, status, run id). | `raw/trips/<city>/*.csv`, `raw/weather/`, `raw/_manifest/` |
+| **Silver** | Removes duplicates, types the columns, converts timestamps to UTC and local time, flags invalid records, and joins every trip with the weather of the hour it started. | Parquet tables `weather`, `trips`, `trips_weather_hourly` |
+| **Gold** | Aggregates the Silver tables into five use-case tables. | Parquet tables, see below |
+
+Data Sources:
+
+- Trips: monthly CSV files from Urban Sharing's open data service (https://data.urbansharing.com), operated for Oslo Bysykkel, Bergen Bysykkel, and Trondheim Bysykkel. License: NLOD 2.0.
+-  Weather: Open-Meteo Historical Weather API (hourly values, one coordinate per city, from January 2022). License: CC BY 4.0.
+
+### Gold tables
+
+| Table | Use case | Rows (last full run) |
+| --- | --- | --- |
+| `weather_demand` | How temperature and precipitation affect demand | 72 |
+| `hourly_profile` | How demand varies over the day, weekdays and weekends | 136 |
+| `station_flows` | Which stations lose or gain bikes (net outflow per station) | 506 |
+| `od_routes` | The busiest routes in the morning and afternoon rush | 60 |
+| `trip_characteristics` | How one-way and round trips differ | 6 |
+
+## Repository Layout
+
+```
+run_pipeline.py            Single entry point for all layers
+Project/
+  Bronze/ingest.py         Bronze: download and manifest
+  Silver/                  Silver: silver_pipeline.py, silver_trips.py,
+                           silver_weather.py, silver_trips_weather.py
+  Gold/                    Gold: gold.py, gold_pipeline.py,
+                           export_gold.py (CSV + summary), plot_gold.py (figures)
+  tests/                   Unit tests (unittest, local Spark)
+  notebooks/               Exploration notebooks for Silver and Gold
+  data/                    Created at run time: raw/, silver/, gold/ (ignored by git)
+.github/workflows/         project-ci.yml, dat535-dev.yml, dat535-prod.yml
+```
+
+## Setup
+
+Requirements: Python 3, Java 8, 11, or 17 (needed by Spark), and the packages in `Project/requirements.txt` (PySpark and matplotlib).
+
+```bash
+python3 -m venv ~/spark-env
+source ~/spark-env/bin/activate
+pip install -r Project/requirements.txt
+java -version
+```
+
+## Running the pipeline
+
+Run everything from the repository root:
+
+```bash
+python run_pipeline.py project #Bronze, Silver, and Gold, in that order
+python run_pipeline.py bronze #only download and register the raw files
+python run_pipeline.py silver #only build the Silver tables (need Bronze data)
+python run_pipeline.py gold #only build the Gold tables (needs Silver tables)
+```
+
+Each layer returns its metrics (rows in and out, duplicates removed, flagged trips, trips without weather, and so on). The Bronze step needs network access the first time, since it downloads the data.
+
+### Where the data is stored
+
+By default all layers are stored under `Project/data/`:
+
+```
+Project/data/raw      Bronze
+Project/data/silver   Silver
+Project/data/gold     Gold
+```
+
+The folders can be changed with environment variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `DAT535_RAW_DIR` | Bronze folder. Silver defaults to a `silver` folder next to it, and Gold to a `gold` folder next to that. |
+| `DAT535_SILVER_DIR` | Silver folder (overrides the default above) |
+| `DAT535_GOLD_DIR` | Gold folder (overrides the default above) |
+| `DAT535_EXPORT_DIR` | Folder for CSV export and figures (default: `gold_export` next to the Gold folder) |
+
+The GitHub workflows use this to keep development and production data apart 
+(`$HOME/spark-lab-data/dev` and `%HOME-spark-lab-data/prod` on the runner).
+
+## Tests
+
+```bash
+python -m unittest discover -s Projects/tests
+```
+
+The tests use small DataFrames in a local Spark session and cover the Silver cleaning rules, the trips and weather join and the Gold tables. They take about a minute.
+
+## Results: tables and figures
+
+After a full run, export the Gold tables and draw the figures:
+
+```bash
+python -m Project.Gold.export_gold    # CSV files and summary.md in Project/data/gold_export/
+python -m Project.Gold.plot_gold      # PDF and PNG figures in Project/data/gold_export/figures/
+```
+
+The figures are: temperature and precipitation against demand, the effect of rain, the hourly profile, station flows, and rush-hour routes for each city, and trip types.
+
+## GitHub Actions
+
+| Workflow | When it runs | What it does |
+| --- | --- | --- |
+| `project-ci.yml` | Pull requests that change Bronze, Silver, Gold, the tests or `run_pipeline.py` | Runs the unit tests |
+| `dat535-dev.yml` | Push to `dev`, every Monday 06:00 UTC, or manually | Runs the tests, then the full pipeline on the self-hosted runner (environment `dev`), exports the Gold tables and figures, and uploads them as the artifact `dev-gold-<run number>` |
+| `dat535-prod.yml` | Manually only | Runs teh selected pipeline (`project`, `bronze`, `silver`, or `gold`) on the self-hosted runner (environment `main`) |
+
+The summary of the Gold tables is also shown on the summary page of each development run.
+
+## Troubleshooting
+
+- **`PATH_NOT_FOUND` when running Silver or Gold:** the previous layer has not been run, or the folders differ
+Run `python run_pipeline.py project` or check the `DAT535_*_DIR` variables.
+- **`ModuleNotFoundError: Project`:** run the commands from the repository root, and use `python -m Project.Gold...` for the modules.
+- **A few of the newest trips have no weather:** the weather archive lags a few days behind the trip data.
+The Silver metrics report them as `trips_unmatched`.
+
+
+
+
+
+
+
+
+
+
+
+
+----------------------------------------------------------------------------------------
+
 # DAT535
 
 ## Spark Lab Pipelines
