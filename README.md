@@ -17,13 +17,15 @@ Data Sources:
 
 ### Gold tables
 
-| Table | Use case | Rows (last full run) |
+| Table | Use case | Rows (currently data through Oct 2026) |
 | --- | --- | --- |
 | `weather_demand` | How temperature and precipitation affect demand | 72 |
 | `hourly_profile` | How demand varies over the day, weekdays and weekends | 136 |
 | `station_flows` | Which stations lose or gain bikes (net outflow per station) | 506 |
 | `od_routes` | The busiest routes in the morning and afternoon rush | 60 |
 | `trip_characteristics` | How one-way and round trips differ | 6 |
+
+The raw data grows every month, so a new run gives slightly different row counts and figures than those above and in the report.
 
 ## Repository Layout
 
@@ -52,6 +54,8 @@ pip install -r Project/requirements.txt
 java -version
 ```
 
+On macOS, install Java first (for example `brew install openjdk@17`) and set `export SPARK_LOCAL_IP=127.0.0.1` before running Spark, to avoid a bind error.
+
 ## Running the pipeline
 
 Run everything from the repository root:
@@ -63,7 +67,9 @@ python run_pipeline.py silver #only build the Silver tables (need Bronze data)
 python run_pipeline.py gold #only build the Gold tables (needs Silver tables)
 ```
 
-Each layer returns its metrics (rows in and out, duplicates removed, flagged trips, trips without weather, and so on). The Bronze step needs network access the first time, since it downloads the data.
+Each layer returns its metrics as a dictionary (rows in and out, duplicates removed, flagged trips, trips without weather, and so on). The Bronze step needs network access the first time, since it downloads the data.
+
+The first full run takes a while, because it downloads about 1.7 GB of raw data and then builds all three layers.
 
 ### Where the data is stored
 
@@ -85,15 +91,15 @@ The folders can be changed with environment variables:
 | `DAT535_EXPORT_DIR` | Folder for CSV export and figures (default: `gold_export` next to the Gold folder) |
 
 The GitHub workflows use this to keep development and production data apart 
-(`$HOME/spark-lab-data/dev` and `%HOME-spark-lab-data/prod` on the runner).
+(`$HOME/spark-lab-data/dev` and `$HOME/spark-lab-data/prod` on the runner).
 
 ## Tests
 
 ```bash
-python -m unittest discover -s Projects/tests
+python -m unittest discover -s Project/tests
 ```
 
-The tests use small DataFrames in a local Spark session and cover the Silver cleaning rules, the trips and weather join and the Gold tables. They take about a minute.
+The tests use small DataFrames in a local Spark session and cover the Silver cleaning rules, the trips and weather join and the Gold tables. They take about a minute. On macOS, set `SPARK_LOCAL_IP` first (see Setup)
 
 ## Results: tables and figures
 
@@ -112,17 +118,17 @@ The figures are: temperature and precipitation against demand, the effect of rai
 | --- | --- | --- |
 | `project-ci.yml` | Pull requests that change Bronze, Silver, Gold, the tests or `run_pipeline.py` | Runs the unit tests |
 | `dat535-dev.yml` | Push to `dev`, every Monday 06:00 UTC, or manually | Runs the tests, then the full pipeline on the self-hosted runner (environment `dev`), exports the Gold tables and figures, and uploads them as the artifact `dev-gold-<run number>` |
-| `dat535-prod.yml` | Manually only | Runs teh selected pipeline (`project`, `bronze`, `silver`, or `gold`) on the self-hosted runner (environment `main`) |
+| `dat535-prod.yml` | Manually, or every Monday 09:00 UTC | Runs the selected pipeline (`project`, `bronze`, `silver`, or `gold`) on the self-hosted runner (environment `main`) |
 
 The summary of the Gold tables is also shown on the summary page of each development run.
 
 ## Troubleshooting
 
-- **`PATH_NOT_FOUND` when running Silver or Gold:** the previous layer has not been run, or the folders differ
+- **`PATH_NOT_FOUND` when running Silver or Gold:** the previous layer has not been run, or the folders differ.
 Run `python run_pipeline.py project` or check the `DAT535_*_DIR` variables.
+- **`BindException: Cannot assign requested address sparkDriver`**: run `export SPARK_LOCAL_IP=127.0.0.1` before starting.
 - **`ModuleNotFoundError: Project`:** run the commands from the repository root, and use `python -m Project.Gold...` for the modules.
-- **A few of the newest trips have no weather:** the weather archive lags a few days behind the trip data.
-The Silver metrics report them as `trips_unmatched`.
+- **A few of the newest trips have no weather:** the weather archive lags a few days behind the trip data. The Silver metrics report them as `trips_unmatched`.
 
 
 
