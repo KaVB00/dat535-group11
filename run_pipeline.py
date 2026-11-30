@@ -61,6 +61,29 @@ def run_bronze():
     pipeline = BronzePipeline()
     return pipeline.run()
 
+def run_silver():
+    """Running Silver cleaning"""
+
+    logger.info("=" * 60)
+    logger.info("RUNNING SILVER LAYER")
+    logger.info("=" * 60)
+
+    from Project.Silver.silver_pipeline import SilverPipeline
+    pipeline = SilverPipeline()
+    return pipeline.run()
+
+
+def run_gold():
+    """Building the Gold tables."""
+
+    logger.info("=" * 60)
+    logger.info("RUNNING GOLD LAYER")
+    logger.info("=" * 60)
+
+    from Project.Gold.gold_pipeline import GoldPipeline
+    pipeline = GoldPipeline()
+    return pipeline.run()
+
 
 def run_all():
     """Run all labs in sequence (Lab 2 must complete before Lab 3)."""
@@ -117,9 +140,22 @@ def run_project():
     bronze_result = run_bronze()
 
     if bronze_result.get("status") != "success":
+        logger.error("Bronze failed, skipping Silver: %s", bronze_result)
         return {"status": "failed"}
 
-    return{"status": "success"}
+    silver_result = run_silver()
+
+    if silver_result.get("status") != "success":
+        logger.error("Silver failed: %s", silver_result)
+        return {"status": "failed"}
+
+    gold_result = run_gold()
+
+    if gold_result.get("status") != "success":
+        logger.error("Gold failed: %s", gold_result)
+        return {"status": "failed"}
+
+    return {"status": "success"}
 
 
 def main():
@@ -144,7 +180,7 @@ Labs:
     
     parser.add_argument(
         'pipeline',
-        choices=['lab2', 'lab3', 'all', 'bronze', 'project'],
+        choices=['lab2', 'lab3', 'all', 'bronze', 'silver', 'gold', 'project'],
         help='Pipeline to run'
     )
     
@@ -156,6 +192,8 @@ Labs:
         'lab3': run_lab3,
         'all': run_all,
         'bronze': run_bronze,
+        'silver': run_silver,
+        'gold': run_gold,
         'project': run_project
     }
     

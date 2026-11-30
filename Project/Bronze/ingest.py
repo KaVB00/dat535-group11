@@ -16,7 +16,7 @@ import requests
 
 CITIES = {  # key = host path used by Urban Sharing; lat/lon used for weather
     "oslo":      {"host": "oslobysykkel.no",      "lat": 59.91, "lon": 10.75},
-    "bergen":    {"host": "bergenbysykkel.no",    "lat": 60.39, "lon": 5.32},
+    "bergen":    {"host": "bergenbysykkel.no",    "lat": 60.39, "lon": 5.32,    "last_trip_month": "2026-10"},
     "trondheim": {"host": "trondheimbysykkel.no", "lat": 63.43, "lon": 10.40},
 }
 TRIPS_BASE = "https://data.urbansharing.com"
@@ -82,6 +82,13 @@ def ingest_trips(root, man, base, start, end, current_ym):
     for key, c in CITIES.items():
         for y, m in months(start, end):
             ym = f"{y}-{m:02d}"
+
+            last_month = c.get("last_trip_month")
+
+            if last_month and ym > last_month:
+                log.info("Skipping %s for %s: service discountinued", key, ym)
+                continue
+
             url = f"{base}/{c['host']}/trips/v1/{y}/{m:02d}.csv"
             path = root / "trips" / key / f"{ym}.csv"
             is_current = ym == current_ym
@@ -132,24 +139,23 @@ def ingest_weather(root, man, start_date, end_date, run_id):
         time.sleep(1)
     return failures
 
-class BronzePipeline: 
+def default_raw_dir():
+    """Raw data folder: DAT535_RAW_DIR if set, otherwise Project/data/raw."""
+    fallback = Path(__file__).resolve().parent.parent / "data" / "raw"
+    return os.environ.get("DAT535_RAW_DIR", str(fallback))
+
+
+class BronzePipeline:
     def run(self):
-        default_raw_dir = Path(__file__).resolve().parent.parent / "raw"
-
-        raw_dir = os.environ.get(
-            "DAT535_RAW_DIR",
-            str(default_raw_dir)
-        )
-
-        result = main(["--data-dir", raw_dir])
-
+        result = main(["--data-dir", default_raw_dir()])
         return {
             "status": "success" if result == 0 else "failed"
         }
 
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Bronze ingestion: bike-sharing and weather data")
-    p.add_argument("--data-dir", default="data/raw") ## merknad
+    p.add_argument("--data-dir", default=default_raw_dir())
     p.add_argument("--start", default="2022-01", help="first trip month, YYYY-MM")
     p.add_argument("--end", default=None, help="last trip month (default: current month)")
     p.add_argument("--trips-base-url", default=TRIPS_BASE)
