@@ -194,11 +194,12 @@ def build_silver_trips(spark: SparkSession, raw_dir: str) -> DataFrame:
         )
     )
 
-def trips_quality_metrics(spark: SparkSession, raw_dir: str) -> dict:
+def trips_quality_metrics(spark: SparkSession, raw_dir: str, silver: DataFrame = None) -> dict:
     """Return data quality metrics for the bike trip dataset."""
 
     raw = read_raw_trips(spark, raw_dir)
-    silver = build_silver_trips(spark, raw_dir)
+    if silver is None:  # normally the already written Silver table is passed in
+        silver = build_silver_trips(spark, raw_dir)
 
     rows_in = raw.count()
 
