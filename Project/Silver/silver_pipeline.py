@@ -39,13 +39,14 @@ class SilverPipeline:
             # Silver trips
             trips = silver_trips.build_silver_trips(self.spark, self.raw_dir)
             trips.write.mode("overwrite").partitionBy("city", "year_month").parquet(f"{self.silver_dir}/trips")
-            trips_metrics = silver_trips.trips_quality_metrics(self.spark, self.raw_dir)
+            trips_silver = self.spark.read.parquet(f"{self.silver_dir}/trips")
+            trips_metrics = silver_trips.trips_quality_metrics(
+                self.spark, self.raw_dir, silver=trips_silver)
             log.info("Silver trips metrics: %s", trips_metrics)
 
             # Silver trips + weather: one row per city and hour
             weather_silver = self.spark.read.parquet(f"{self.silver_dir}/weather")
-            trips_silver = self.spark.read.parquet(f"{self.silver_dir}/trips")
-            hourly = silver_trips_weather.hourly_trips(trips_silver)
+            hourly = silver_trips_weather.hourly_trips(trips_silver).cache()  # small, reused by the checks
             joined = silver_trips_weather.build_trips_weather(weather_silver, hourly)
             joined.write.mode("overwrite").partitionBy("city").parquet(
                 f"{self.silver_dir}/trips_weather_hourly")

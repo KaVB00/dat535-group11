@@ -70,14 +70,16 @@ class TestSilverTripsWeather(unittest.TestCase):
 
     def test_hours_without_trips_get_zero(self):
         _, joined = self.build()
-        counts = {r["ts_utc"].hour: r["trip_count"]
-                  for r in joined.filter("city = 'oslo'").collect()}
+        rows = (joined.filter("city = 'oslo'")
+                .select(F.hour("ts_utc").alias("h"), "trip_count").collect())
+        counts = {r["h"]: r["trip_count"] for r in rows}
         self.assertEqual(counts, {9: 0, 10: 2, 11: 0})
 
     def test_weather_columns_are_kept(self):
         _, joined = self.build()
-        temps = {r["ts_utc"].hour: r["temperature_2m"]
-                 for r in joined.filter("city = 'oslo'").collect()}
+        rows = (joined.filter("city = 'oslo'")
+                .select(F.hour("ts_utc").alias("h"), "temperature_2m").collect())
+        temps = {r["h"]: r["temperature_2m"] for r in rows}
         self.assertEqual(temps, {9: 1.0, 10: 2.0, 11: 3.0})
 
     def test_cities_without_trips_are_dropped(self):
